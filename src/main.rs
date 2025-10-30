@@ -1,8 +1,8 @@
 use core::f64;
-use std::ops::Range;
+use std::{fs::File, io::Write, ops::Range};
 
 use clap::Parser;
-use plotly::{Layout, Plot, Scatter, layout::{Axis, AxisType}};
+use plotly::{Layout, Plot, Scatter, common::Font, layout::{Axis, AxisType}};
 
 #[derive(Parser)]
 struct Args {
@@ -27,25 +27,26 @@ fn main() {
 
     let data = find_bw_over_esl_range(args.capacitance, args.esr, 0.1e-9..2e-9, 100.);
 
+    let mut csv = File::create("data.csv").unwrap();
+    let formatted = data.iter().map(|e| format!("{},{}", e.0, e.1)).collect::<Vec<String>>().join("\n");
+    csv.write(format!("ESL (H),Bandwidth (Hz)\n{}", formatted).as_bytes()).unwrap();
+
     let mut plot = Plot::new();
     let trace = Scatter::new(data.iter().map(|a| a.0).collect(), data.iter().map(|a| a.1).collect());
     plot.add_trace(trace);
 
     plot.set_layout(Layout::new()
-        .x_axis(Axis::new().type_(AxisType::Log))
-        .y_axis(Axis::new().type_(AxisType::Log))
+        .x_axis(Axis::new().type_(AxisType::Linear).title("Inductance (H)"))
+        .y_axis(Axis::new().type_(AxisType::Log).title("Bandwidth (Hz)"))
     );
 
     plot.write_html("out.html");
 }
 
 fn find_bw_over_esl_range(capacitance: f64, esr: f64, esl_range: Range<f64>, min_impedance: f64) -> Vec<(f64, usize)> {
-
     let mut ret = Vec::new();
 
-
     let mut esl = esl_range.start;
-    let mut bw = 0;
     loop {
         let mut f_l = 0;
 
@@ -59,14 +60,13 @@ fn find_bw_over_esl_range(capacitance: f64, esr: f64, esl_range: Range<f64>, min
                 f_l = freq;
                 found_low = true
             } else if impedance > min_impedance && found_low {
-                bw = freq - f_l;
                 break;
             }
 
             freq += 1000;
         }
 
-        ret.push((esl, bw));
+        ret.push((esl, freq - f_l));
 
         if esl > esl_range.end {
             break;
