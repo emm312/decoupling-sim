@@ -9,7 +9,7 @@ struct Args {
     #[arg(short, long)]
     capacitance: f64,
 
-    #[arg(long, default_value_t=0.017)]
+    #[arg(long, default_value_t=0.05)]
     esr: f64,
 
     #[arg(long)]
